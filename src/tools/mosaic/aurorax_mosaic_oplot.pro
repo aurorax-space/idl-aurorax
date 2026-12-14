@@ -46,7 +46,7 @@
 ;         coordinate transformations
 ;       aacgm_height: in, optional, String
 ;         input altitude (km) for geomagnetic (AACGM) coordinate transformations - if
-;         not supplied, default is 0.0
+;         not supplied, default is 110.0
 ;
 ; :Examples:
 ;       aurorax_mosaic_oplot, point=[245,61.2], color=aurorax_get_decomposed_color([0,0,255])
@@ -114,8 +114,8 @@ pro aurorax_mosaic_oplot, $
   endif
     
   ; set default height for aacgm transformations if not supplied
-  if ~ keyword_set(aacgm_height) then begin
-    aacgm_height = 0.0
+  if ~isa(aacgm_height) then begin
+    aacgm_height = 110.0
   endif
   
   ; Replace the period symbol with a better circle symbol

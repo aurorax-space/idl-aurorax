@@ -42,7 +42,7 @@
 ;         coordinate transformations
 ;       aacgm_height: in, optional, String
 ;         input altitude (km) for geomagnetic (AACGM) coordinate transformations - if
-;         not supplied, default is 0.0
+;         not supplied, default is altitude_km
 ;
 ; :Returns:
 ;       Struct
@@ -95,8 +95,8 @@ function aurorax_keogram_add_axis, $
   endif
 
   ; set default height for aacgm transformations if not supplied
-  if ~ keyword_set(aacgm_height) then begin
-    aacgm_height = 0.0
+  if ~isa(aacgm_height) and isa(altitude_km) then begin
+    aacgm_height = float(altitude_km)
   endif
   
   ; Check that skymap size matches keogram

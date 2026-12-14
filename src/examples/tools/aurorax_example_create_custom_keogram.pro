@@ -69,4 +69,13 @@ pro aurorax_example_create_custom_keogram
                                       metric='percentile', percentile = 95.0)
   p = aurorax_keogram_plot(keo, title = 'Custom Keogram - 95th Percentile', location = [0,450], $
                            dimensions = [1000,400], aspect_ratio = 12)
+
+  ; The slice can also be defined in geomagnetic (AACGM) coordinates. Create
+  ; a custom keogram along a line of constant magnetic longitude, and plot it
+  mag_latitudes = findgen(50, start = 62, increment = 0.14)
+  mag_longitudes = replicate(-25.0, 50)
+  keo = aurorax_keogram_create_custom(img, time_stamp, 'mag', mag_longitudes, mag_latitudes, $
+                                      skymap = skymap, altitude_km = 113)
+  p = aurorax_keogram_plot(keo, title = 'Custom Keogram - Magnetic Meridian', location = [1000,0], $
+                           dimensions = [1000,400], aspect_ratio = 12)
 end

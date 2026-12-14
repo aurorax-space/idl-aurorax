@@ -48,7 +48,7 @@
 ;         coordinate transformations
 ;       aacgm_height: in, optional, String
 ;         input altitude (km) for geomagnetic (AACGM) coordinate transformations - if
-;         not supplied, default is 0.0
+;         not supplied, default is altitude_km
 ;
 ; :Returns:
 ;       Array
@@ -115,8 +115,8 @@ function aurorax_bounding_box_extract_metric, $
   endif
 
   ; set default height for aacgm transformations if not supplied
-  if ~keyword_set(aacgm_height) then begin
-    aacgm_height = 0.0
+  if ~isa(aacgm_height) then begin
+    if isa(altitude_km) then aacgm_height = float(altitude_km) else aacgm_height = 0.0
   endif
 
   ; Get number of channels

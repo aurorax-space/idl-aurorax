@@ -15,7 +15,8 @@
 ; -------------------------------------------------------------
 ;
 ; Tests for keogram creation and NaN injection, using synthetic image
-; arrays. No skymap and no real data are needed for any of this.
+; arrays. The custom keogram tests use a small made up skymap, and the AACGM
+; coefficient files bundled in libs/aacgm. No real data is needed for any of this.
 
 ;+
 ; Build a run of 'yyyy-mm-dd HH:MM:SS utc' timestamps.
@@ -121,6 +122,103 @@ pro aurorax_test_keogram
     'a single RGB frame is rejected -- a keogram needs multiple frames'
   atest_null, aurorax_keogram_create(intarr(2, 3, 4, 5, 6), timestamps), $
     'a five dimensional array is rejected'
+
+  ; -----------------------------------------------------------
+  atest_suite, 'keogram create custom -- geographic contour'
+  ; -----------------------------------------------------------
+  ;
+  ; a made up skymap, 0.1 degrees of latitude per row and 0.2 degrees of
+  ; longitude per column, the same at every altitude
+  n = 21
+  lats = rebin(reform(60.0 + 0.1 * findgen(n), 1, n), n, n)
+  lons = rebin(-100.0 + 0.2 * findgen(n), n, n)
+  skymap = { $
+    full_map_altitude: [90000.0, 110000.0, 150000.0], $
+    full_map_latitude: [[[lats]], [[lats]], [[lats]]], $
+    full_map_longitude: [[[lons]], [[lons]], [[lons]]]}
+
+  ; 20 columns, 20 rows, 4 frames, with a bright band along rows 2 to 7
+  images = intarr(20, 20, 4)
+  images[*, 2 : 7, *] = 100
+  timestamps = __atest_timestamps(4, 3)
+
+  ; a contour along row 4, in geographic and in CCD coordinates
+  contour_lons = [-99.0, -98.6, -98.2, -97.8, -97.4]
+  contour_lats = replicate(60.5, 5)
+  contour_x = [4, 6, 8, 10, 12]
+  contour_y = replicate(4, 5)
+
+  keo = aurorax_keogram_create_custom(images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110)
+  atest_not_null, keo, 'a custom keogram is produced for single channel images'
+  atest_equal, n_elements(keo.data), 16, 'custom keogram is [frames, points - 1]'
+  atest_equal, min(keo.data), 100, 'the slice is taken along the contour'
+
+  keo_ccd = aurorax_keogram_create_custom(images, timestamps, 'ccd', contour_x, contour_y)
+  atest_true, array_equal(keo.data, keo_ccd.data), 'a geographic contour gives the same keogram as its CCD coordinates'
+
+  keo = aurorax_keogram_create_custom(images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110, metric = 'mean')
+  atest_equal, min(keo.data), 100, 'mean metric works for single channel images'
+
+  keo = aurorax_keogram_create_custom(images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110, metric = 'sum')
+  atest_true, min(keo.data) gt 100, 'sum metric works for single channel images'
+
+  keo = aurorax_keogram_create_custom(images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110, metric = 'percentile', percentile = 90)
+  atest_equal, min(keo.data), 100, 'percentile metric works for single channel images'
+
+  ; the same band in three channels
+  rgb_images = intarr(3, 20, 20, 4)
+  rgb_images[*, *, 2 : 7, *] = 100
+  keo = aurorax_keogram_create_custom(rgb_images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110)
+  atest_equal, min(keo.data), 100, 'the slice is taken along the contour for three channel images'
+
+  ; -----------------------------------------------------------
+  atest_suite, 'keogram create custom -- magnetic contour'
+  ; -----------------------------------------------------------
+  ; point AACGM at the coefficient files in this checkout
+  repo_root = file_dirname(file_dirname(file_dirname(routine_filepath('aurorax_test_keogram'))))
+  aacgm_dir = filepath('aacgm', root_dir = filepath('libs', root_dir = repo_root))
+  setenv, 'AACGM_v2_DAT_PREFIX=' + filepath('aacgm_coeffs-14-', root_dir = filepath('coeffs', root_dir = aacgm_dir))
+  setenv, 'IGRF_COEFFS=' + filepath('magmodel_1590-2025.txt', root_dir = aacgm_dir)
+
+  ; the same contour in magnetic coordinates
+  !null = aacgm_v2_setdatetime(2021, 1, 1)
+  mag_pos = cnvcoord_v2(transpose([[contour_lats], [contour_lons], [replicate(110.0, 5)]]))
+  mag_lats = reform(mag_pos[0, *])
+  mag_lons = reform(mag_pos[1, *])
+
+  ; every pixel different, so the keograms only match if the same pixels are used
+  ramp_images = rebin(indgen(20, 20), 20, 20, 4)
+  keo_geo = aurorax_keogram_create_custom(ramp_images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110)
+  keo_mag = aurorax_keogram_create_custom(ramp_images, timestamps, 'mag', mag_lons, mag_lats, skymap = skymap, altitude_km = 110)
+  atest_not_null, keo_mag, 'a custom keogram is produced for a magnetic contour'
+  atest_true, array_equal(keo_mag.data, keo_geo.data), 'a magnetic contour gives the same keogram as its geographic position'
+  atest_equal, mag_lats[0], mag_pos[0, 0], 'the input contour is not changed'
+
+  ; -----------------------------------------------------------
+  atest_suite, 'keogram create custom -- points outside the field of view'
+  ; -----------------------------------------------------------
+  ;
+  ; the same skymap with a circular field of view, 8 pixels in radius
+  dist = sqrt((rebin(findgen(n), n, n) - 10) ^ 2 + (rebin(reform(findgen(n), 1, n), n, n) - 10) ^ 2)
+  fov_lats = lats
+  fov_lons = lons
+  fov_lats[where(dist gt 8)] = !values.f_nan
+  fov_lons[where(dist gt 8)] = !values.f_nan
+  fov_skymap = { $
+    full_map_altitude: [90000.0, 110000.0, 150000.0], $
+    full_map_latitude: [[[fov_lats]], [[fov_lats]], [[fov_lats]]], $
+    full_map_longitude: [[[fov_lons]], [[fov_lons]], [[fov_lons]]]}
+
+  ; a contour along row 5, the first point is outside the field of view
+  atest_note, 'the next call prints a "coordinates fall outside" warning -- that output is expected'
+  keo = aurorax_keogram_create_custom(ramp_images, timestamps, 'geo', [-99.4, -99.0, -98.6, -98.2, -97.8], replicate(60.6, 5), skymap = fov_skymap, altitude_km = 110)
+  keo_inside = aurorax_keogram_create_custom(ramp_images, timestamps, 'geo', [-99.0, -98.6, -98.2, -97.8], replicate(60.6, 4), skymap = fov_skymap, altitude_km = 110)
+  atest_equal, n_elements(keo.data), 12, 'the point outside the field of view is removed'
+  atest_true, array_equal(keo.data, keo_inside.data), 'the keogram is the same as without that point'
+
+  atest_note, 'the next call prints a "must fall within" error -- that output is expected'
+  atest_null, aurorax_keogram_create_custom(ramp_images, timestamps, 'geo', [-99.4, -99.2, -99.0], replicate(60.3, 3), skymap = fov_skymap, altitude_km = 110), $
+    'a contour with no points in the field of view returns !null'
 
   ; -----------------------------------------------------------
   atest_suite, 'keogram inject nans -- no gaps'

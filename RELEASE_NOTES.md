@@ -2,6 +2,10 @@ Version 1.13.0 (2026-12-13)
 -------------------------
 - added `aurorax_map_footprint_to_altitude()` to support mapping satellite footprints to the altitude of ASI data, updated footprint crib sheets
 - `aurorax_ccd_contour()` now removes lat/lon points that are outside of the field of view instead of placing them on its edge, added `keep_edge_cases` keyword
+- magnetic (AACGM) coordinates are now computed at the altitude of the data instead of at zero altitude, `aacgm_height` keywords now default to `altitude_km` (110 km for `aurorax_mosaic_oplot`)
+- bugfix for `aurorax_ccd_contour()` ignoring `/mag` for custom contours
+- bugfixes for contour orientation in `aurorax_ccd_contour()` and `aurorax_keogram_create_custom()`, custom keograms now work for single channel images and magnetic coordinates
+- `aurorax_keogram_create_custom()` now removes points that are outside of the field of view instead of placing them on its edge
 
 
 Version 1.12.0 (2026-10-14)

@@ -51,11 +51,9 @@
 ;         coordinate transformations
 ;       aacgm_height: in, optional, String
 ;         input altitude (km) for geomagnetic (AACGM) coordinate transformations - if
-;         not supplied, default is 0.0
+;         not supplied, default is altitude_km
 ;       no_auto_flip: in, optional, Boolean
-;         by defult, the skymap is oriented automatically so that the returned contours
-;         are oriented such that when plotted on a window, the top of the window represents
-;         North - if the no_auto_flip keyword is set, the skymap is used as it
+;         no longer used, contours are returned in the orientation of the supplied skymap
 ;       keep_edge_cases: in, optional, Boolean
 ;         by default, points of a lat/lon contour that are outside of the skymap's field
 ;         of view are removed - if the keep_edge_cases keyword is set, these points are
@@ -84,25 +82,6 @@ function aurorax_ccd_contour, $
   aacgm_height = aacgm_height, $
   no_auto_flip = no_auto_flip, $
   keep_edge_cases = keep_edge_cases
-  
-  if ~keyword_set(no_auto_flip) then begin
-    skymap_height = (size(skymap.full_elevation, /dimensions))[1]
-    
-    top_mean_lat = mean(skymap.full_map_latitude[*,0:skymap_height/2-1,0], /nan)
-    bot_mean_lat = mean(skymap.full_map_latitude[*,skymap_height/2:skymap_height-1,0], /nan)
-    
-    if (top_mean_lat lt bot_mean_lat) then begin
-      local_skymap = skymap
-      local_skymap.full_elevation = reverse(skymap.full_elevation, 2)
-      local_skymap.full_azimuth = reverse(skymap.full_azimuth, 2)
-      local_skymap.full_map_latitude = reverse(skymap.full_map_latitude, 2)
-      local_skymap.full_map_longitude = reverse(skymap.full_map_longitude, 2)
-    endif else begin
-      local_skymap = skymap
-    endelse
-  endif else begin
-    local_skymap = skymap
-  endelse
   
   ; Check that both lat/lon are provided for custom contour
   if isa(contour_lats) + isa(contour_lons) eq 1 then begin
@@ -134,16 +113,16 @@ function aurorax_ccd_contour, $
     endif
   endif
 
-  ; set default height for aacgm transformations if not supplied
-  if ~ keyword_set(aacgm_height) then begin
-    aacgm_height = 0.0
-  endif
-  
   ; If contour is defined in lat/lon space, check that an altitude is provided. If not, default to middle.
   if isa(constant_lat) or isa(constant_lon) or isa(contour_lats) then begin
     if not isa(altitude_km) then begin
       ; Select middle altitude from skymap
-      altitude_km = local_skymap.full_map_altitude[1] / 1000.0
+      altitude_km = skymap.full_map_altitude[1] / 1000.0
+    endif
+
+    ; set default height for aacgm transformations if not supplied
+    if ~isa(aacgm_height) then begin
+      aacgm_height = float(altitude_km)
     endif
   endif
 
@@ -162,8 +141,8 @@ function aurorax_ccd_contour, $
     if constant_azimuth eq 360 then const_az = 0 else const_az = constant_azimuth
 
     ; pull az and el arrays from skymap
-    azimuth = local_skymap.full_azimuth
-    elevation = local_skymap.full_elevation
+    azimuth = skymap.full_azimuth
+    elevation = skymap.full_elevation
 
     ; iterate through elevation array in steps
     x_list = []
@@ -206,8 +185,8 @@ function aurorax_ccd_contour, $
     endif
 
     ; pull az and el arrays from skymap
-    azimuth = local_skymap.full_azimuth
-    elevation = local_skymap.full_elevation
+    azimuth = skymap.full_azimuth
+    elevation = skymap.full_elevation
 
     ; In the case that the user requests 90 degrees, return the single closest pixel
     if constant_elevation eq 90 then begin
@@ -260,7 +239,7 @@ function aurorax_ccd_contour, $
     endif
 
     ; grab necessary data from skymap
-    lons = local_skymap.full_map_longitude
+    lons = skymap.full_map_longitude
     lons[where(lons gt 180)] -= 360
     
     ; Take min/max lon to be mean +/- 20 degrees
@@ -298,7 +277,7 @@ function aurorax_ccd_contour, $
       contour_lons = contour_lons[where(contour_lons gt min_skymap_lon and contour_lons lt max_skymap_lon)]
     endif
         
-    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
+    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
     x_list = result[0]
     y_list = result[1]
 
@@ -319,7 +298,7 @@ function aurorax_ccd_contour, $
     endif
 
     ; grab necessary data from skymap
-    lats = local_skymap.full_map_latitude
+    lats = skymap.full_map_latitude
 
     min_skymap_lat = mean(lats, /nan) - 5
     max_skymap_lat = mean(lats, /nan) + 5
@@ -356,7 +335,7 @@ function aurorax_ccd_contour, $
       contour_lats = contour_lats[where(contour_lats gt min_skymap_lat and contour_lats lt max_skymap_lat)]
     endif
     
-    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
+    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
     x_list = result[0]
     y_list = result[1]
 
@@ -370,8 +349,30 @@ function aurorax_ccd_contour, $
 
   ; Finally handling case of custom lats and lons
   if isa(contour_lats) then begin
+    custom_lats = contour_lats
+    custom_lons = contour_lons
+
+    ; If magnetic coords is specified, we convert from magnetic to geographic
+    if keyword_set(mag) then begin
+      ; First, we have to set the date for transformations
+      if keyword_set(aacgm_date) then begin
+        aacgm_yy = fix(strmid(aacgm_date,0,4))
+        aacgm_mm = fix(strmid(aacgm_date,5,2))
+        aacgm_dd = fix(strmid(aacgm_date,8,2))
+        !null = aacgm_v2_setdatetime(aacgm_yy, aacgm_mm, aacgm_dd)
+      endif else begin
+        !null = aacgm_v2_setnow()
+      endelse
+
+      ; Perform aacgm conversion
+      mag_pos = transpose([[custom_lats[*]], [custom_lons[*]], [replicate(aacgm_height, n_elements(custom_lats))]])
+      geo_pos = cnvcoord_v2(mag_pos, /geo)
+      custom_lats = reform(geo_pos[0,*])
+      custom_lons = reform(geo_pos[1,*])
+    endif
+
     ; Convert lat/lons to CCD coordinates
-    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
+    result = __aurorax_convert_lonlat_to_ccd(custom_lons, custom_lats, skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
     x_list = result[0]
     y_list = result[1]
 

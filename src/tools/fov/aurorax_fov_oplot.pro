@@ -142,7 +142,7 @@ function __aurorax_compute_fov_contour, lat, lon, height_km, min_elevation, spec
     ; We need to find the line that bisects the current
     ; fov contour that is aligned with magnetic north
     !null = AACGM_v2_SetNow()
-    mag_pos = cnvcoord_v2(transpose([[fov_latlon[*, 0]], [fov_latlon[*, 1]], [fov_latlon[*, 1] * 0.0]]), verbose = -1)
+    mag_pos = cnvcoord_v2(transpose([[fov_latlon[*, 0]], [fov_latlon[*, 1]], [fov_latlon[*, 1] * 0.0 + height_km]]), verbose = -1)
     mag_lat = reform(mag_pos[0, *])
 
     mag_north_bin = where(mag_lat eq max(mag_lat, /nan))

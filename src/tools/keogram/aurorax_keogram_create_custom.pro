@@ -31,20 +31,12 @@ function __aurorax_indices_in_polygon, vertices, image_shape
   x_idx_inside = []
   y_idx_inside = []
 
-  ; Iterate through every point in image
-  i_idx = indgen(image_shape[0])
-  i_indices = []
-  for j = 0, image_shape[1] - 1 do begin
-    i_indices = [i_indices, i_idx]
-  endfor
-  j_idx = indgen(image_shape[1])
-  j_indices = []
-  for j = 0, image_shape[0] - 1 do begin
-    j_indices = [j_indices, j_idx]
-  endfor
+  ; Column and row index of every point in image
+  i_indices = lindgen(image_shape[0] * image_shape[1]) mod image_shape[0]
+  j_indices = lindgen(image_shape[0] * image_shape[1]) / image_shape[0]
 
   obj = obj_new('IDLanROI', x_verts, y_verts)
-  flat_idx = where(obj.containsPoints(i_indices, j_indices))
+  flat_idx = where(obj.containsPoints(i_indices, j_indices), /null)
   x_idx_inside = i_indices[flat_idx]
   y_idx_inside = j_indices[flat_idx]
 
@@ -182,15 +174,15 @@ function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_k
   if x_locs eq !null then return, list([], [])
 
   ; Return arrays of all CCD points. Note any points outside of skymap
-  ; will have been automatically ommited. Note we flip the y locations
-  ; as IDL plots y-pixel coordinates reversed.
-  return, list(x_locs, (size(lats, /dimensions))[1] - y_locs)
+  ; will have been automatically ommited.
+  return, list(x_locs, y_locs)
 end
 
 ;+
 ; :Description:
 ;       Create a keogram by slicing image data along a custom contour
-;       defined by lats/lons or CCD coordinates.
+;       defined by lats/lons or CCD coordinates. Points outside of the
+;       field of view are not used.
 ;
 ;       This function returns a custom keogram structure containing keogram
 ;       data and temporal axis
@@ -235,6 +227,7 @@ end
 ; :Examples:
 ;       ccd_keo = aurorax_keogram_create_custom(img, time_stamp, "ccd", x_arr, y_arr, width=5, metric="sum", /show_preview)
 ;       geo_keo = aurorax_keogram_create_custom(img, time_stamp, "geo", longitudes, latitudes, skymap=skymap, altitude_km=113)
+;       mag_keo = aurorax_keogram_create_custom(img, time_stamp, "mag", mag_longitudes, mag_latitudes, skymap=skymap, altitude_km=113)
 ;+
 function aurorax_keogram_create_custom, $
   images, $
@@ -321,12 +314,23 @@ function aurorax_keogram_create_custom, $
 
   ; Convert lat/lons to CCD coordinates
   if coordinate_system eq 'geo' then begin
-    result = __aurorax_convert_lonlat_to_ccd(x_locs, y_locs, skymap, altitude_km)
+    result = __aurorax_convert_lonlat_to_ccd(x_locs, y_locs, skymap, altitude_km, /remove_edge_cases)
     local_x_locs = result[0]
     local_y_locs = result[1]
   endif else if coordinate_system eq 'mag' then begin
-    print, '(aurorax_keogram_create_custom) Warning: Magnetic coordinates are not currently supported for this routine.'
-    return, !null
+    ; First, we have to set the date for transformations
+    aacgm_yy = fix(strmid(time_stamp[0], 0, 4))
+    aacgm_mm = fix(strmid(time_stamp[0], 5, 2))
+    aacgm_dd = fix(strmid(time_stamp[0], 8, 2))
+    !null = aacgm_v2_setdatetime(aacgm_yy, aacgm_mm, aacgm_dd)
+
+    ; Convert from magnetic to geographic
+    mag_pos = transpose([[y_locs[*]], [x_locs[*]], [replicate(float(altitude_km), n_elements(y_locs))]])
+    geo_pos = cnvcoord_v2(mag_pos, /geo)
+
+    result = __aurorax_convert_lonlat_to_ccd(reform(geo_pos[1, *]), reform(geo_pos[0, *]), skymap, altitude_km, /remove_edge_cases)
+    local_x_locs = result[0]
+    local_y_locs = result[1]
   endif else if coordinate_system eq 'ccd' then begin
     local_x_locs = x_locs
     local_y_locs = y_locs
@@ -366,11 +370,17 @@ function aurorax_keogram_create_custom, $
   local_x_locs = parsed_x_locs
   local_y_locs = parsed_y_locs
 
+  ; Make sure there are enough points left to form a keogram
+  if n_elements(local_x_locs) lt 2 then begin
+    print, '[aurorax_keogram_create_custom] Error: at least two of the input coordinates must fall within the image/skymap.'
+    return, !null
+  endif
+
   ; Initialize keogram with a height of n_points-1 and a width of however many frames we have
   if n_channels eq 1 then begin
-    keo_arr = intarr((size(images, /dimensions))[-1], n_elements(local_x_locs) - 1)
+    keo_arr = lonarr((size(images, /dimensions))[-1], n_elements(local_x_locs) - 1)
   endif else begin
-    keo_arr = intarr(n_channels, (size(images, /dimensions))[-1], n_elements(local_x_locs) - 1)
+    keo_arr = lonarr(n_channels, (size(images, /dimensions))[-1], n_elements(local_x_locs) - 1)
   endelse
 
   ; Iterate through points in pairs of two
@@ -416,7 +426,7 @@ function aurorax_keogram_create_custom, $
     y_idx_inside = idx_list[1]
 
     ; Make sure data exists for polygon
-    if x_idx_inside eq [] or y_idx_inside eq [] then continue
+    if ~isa(x_idx_inside) or ~isa(y_idx_inside) then continue
 
     ; default to median for metric
     metrics = ['mean', 'median', 'sum', 'percentile']
@@ -426,22 +436,30 @@ function aurorax_keogram_create_custom, $
       return, !null
     endif
 
+    ; Index of each pixel within this polygon, into a single frame
+    tmp_n_points = n_elements(x_idx_inside)
+    tmp_n_frames = (size(images, /dimensions))[-1]
+    frame_size = long64(x_max) * y_max
+    flat_idx = x_idx_inside + x_max * long64(y_idx_inside)
+
     if n_channels eq 1 then begin
+      ; Pull out the pixels within this polygon for every frame
+      tmp = make_array(tmp_n_points, tmp_n_frames, type = size(images, /type))
+      for frame_idx = 0, tmp_n_frames - 1 do begin
+        tmp[*, frame_idx] = images[flat_idx + frame_size * frame_idx]
+      endfor
+
       ; Extract metric for every frame from this polygons bounds
       if metric eq 'median' then begin
-        result = reform(median(images[x_idx_inside, y_idx_inside, *], dimension = 1))
+        result = median(tmp, dimension = 1)
       endif else if metric eq 'mean' then begin
-        result = reform(mean(images[x_idx_inside, y_idx_inside, *], dimension = 1))
+        result = mean(tmp, dimension = 1)
       endif else if metric eq 'sum' then begin
-        result = reform(total(images[x_idx_inside, y_idx_inside, *], 1))
+        result = total(tmp, 1)
       endif else if metric eq 'percentile' then begin
         ; set default percentile
         if ~keyword_set(percentile) then percentile = 95.0
 
-        ; flatten array
-        tmp_n_points = n_elements(x_idx_inside) * n_elements(y_idx_inside)
-        tmp_n_frames = (size(images, /dimensions))[-1]
-        tmp = reform(images[x_idx_inside, y_idx_inside, *], tmp_n_points, tmp_n_frames)
         result = make_array(tmp_n_frames, type = size(images, /type))
         percentile_idx = (percentile / 100.0) * (tmp_n_points - 1)
         for frame_idx = 0, tmp_n_frames - 1 do begin
@@ -458,21 +476,25 @@ function aurorax_keogram_create_custom, $
         preview_img[x_idx_inside, y_idx_inside] = 255
       endif
     endif else if n_channels eq 3 then begin
+      ; Pull out the pixels within this polygon for every frame
+      tmp = make_array(3, tmp_n_points, tmp_n_frames, type = size(images, /type))
+      for frame_idx = 0, tmp_n_frames - 1 do begin
+        for channel_idx = 0, 2 do begin
+          tmp[channel_idx, *, frame_idx] = images[channel_idx + 3 * (flat_idx + frame_size * frame_idx)]
+        endfor
+      endfor
+
       ; Extract metric for every frame from this polygons bounds
       if metric eq 'median' then begin
-        result = reform(median(median(images[*, x_idx_inside, y_idx_inside, *], dimension = 2), dimension = 2))
+        result = reform(median(tmp, dimension = 2))
       endif else if metric eq 'mean' then begin
-        result = reform(mean(mean(images[*, x_idx_inside, y_idx_inside, *], dimension = 2), dimension = 2))
+        result = reform(mean(tmp, dimension = 2))
       endif else if metric eq 'sum' then begin
-        result = reform(total(total(images[*, x_idx_inside, y_idx_inside, *], 2), 2))
+        result = reform(total(tmp, 2))
       endif else if metric eq 'percentile' then begin
         ; set default percentile
         if ~keyword_set(percentile) then percentile = 95.0
 
-        ; flatten array
-        tmp_n_points = n_elements(x_idx_inside) * n_elements(y_idx_inside)
-        tmp_n_frames = (size(images, /dimensions))[-1]
-        tmp = reform(images[*, x_idx_inside, y_idx_inside, *], 3, tmp_n_points, tmp_n_frames)
         result = make_array(3, tmp_n_frames, type = size(images, /type))
         percentile_idx = (percentile / 100.0) * (tmp_n_points - 1)
         for frame_idx = 0, tmp_n_frames - 1 do begin
@@ -491,7 +513,8 @@ function aurorax_keogram_create_custom, $
       ; Update preview image with keogram slice idx masking if desired
       if keyword_set(show_preview) then begin
         preview_img[0, x_idx_inside, y_idx_inside] = 255
-        preview_img[1 : *, x_idx_inside, y_idx_inside] = 255
+        preview_img[1, x_idx_inside, y_idx_inside] = 255
+        preview_img[2, x_idx_inside, y_idx_inside] = 255
       endif
     endif else begin
       print, '[aurorax_keogram_create_custom] Error: Unrecognized image shape of ' + strcompress(string(image_shape), /remove_all) + '.'
