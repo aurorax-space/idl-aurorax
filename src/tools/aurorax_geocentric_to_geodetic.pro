@@ -24,6 +24,10 @@
 ;   observatory coordinates and map projections are geodetic, so convert before
 ;   overlaying. At auroral latitudes the difference is about 0.15 degrees (15-20 km).
 ;
+;   Note that this is only a coordinate conversion, it does not map points along the
+;   magnetic field line to a different altitude. To do that, pass the output of this
+;   function to aurorax_map_footprint_to_altitude().
+;
 ; :Arguments:
 ;   lats: in, required, Float or Array
 ;     geocentric latitude(s), for example the nbtrace.lat values of ephemeris records
@@ -32,7 +36,8 @@
 ;
 ; :Keywords:
 ;   altitude_km: in, optional, Float
-;     altitude of the points above the 6371.2 km sphere, in km (default is 100.0,
+;     altitude of the input points above the 6371.2 km sphere, in km. This is the altitude
+;     the footprints were traced to, not an altitude to map them to (default is 100.0,
 ;     the SSCWeb footprint altitude)
 ;
 ; :Returns:

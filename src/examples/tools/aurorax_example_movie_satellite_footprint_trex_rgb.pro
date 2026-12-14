@@ -69,7 +69,8 @@ pro aurorax_example_movie_satellite_footprint_trex_rgb
   ; (taken from SSCWeb with no modifications), along with other supplemental metadata.
   ; We use the north B-trace footprint (nbtrace; SSCWeb's field-line trace to 100 km, in
   ; geocentric coordinates), convert it to geodetic with aurorax_geocentric_to_geodetic()
-  ; to match the skymap, and interpolate it to the cadence of the TREx RGB data.
+  ; to match the skymap, map it to our assumed emission altitude with
+  ; aurorax_map_footprint_to_altitude(), and interpolate it to the cadence of the TREx RGB data.
   ;
   ; sat_ephemeris is a hash keyed by platform name; each entry holds a struct that gives
   ; {.julday, .lats, .lons} at the target cadence.
@@ -96,6 +97,12 @@ pro aurorax_example_movie_satellite_footprint_trex_rgb
     geod = aurorax_geocentric_to_geodetic(p_lats, p_lons, altitude_km = 100.0)
     p_lats = geod.lats
     p_lons = geod.lons
+
+    ; Map the footprints from 100 km to our assumed emission altitude. This is only a few km
+    ; for 110 km, but tens of km for redline data at 230 km.
+    mapped = aurorax_map_footprint_to_altitude(p_lats, p_lons, 100.0, altitude_km, aacgm_date = strmid(start_ts, 0, 10))
+    p_lats = mapped.lats
+    p_lons = mapped.lons
 
     ; Build the fine-cadence Julian-day grid spanning the original window.
     duration_sec = (p_jd[-1] - p_jd[0]) * 86400.0d

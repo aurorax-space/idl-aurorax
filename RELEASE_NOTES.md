@@ -1,3 +1,8 @@
+Version 1.13.0 (2026-12-13)
+-------------------------
+- added `aurorax_map_footprint_to_altitude()` to support mapping satellite footprints to the altitude of ASI data, updated footprint crib sheets
+
+
 Version 1.12.0 (2026-10-14)
 -------------------------
 - added `aurorax_geocentric_to_geodetic()` to support converting geocentric spacecraft locations and footprints to geodetic

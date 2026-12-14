@@ -90,6 +90,21 @@ pro aurorax_example_ephemeris_multi_oplot_mosaic
   swarm_c_conjunction_lat = geod.lats
   swarm_c_conjunction_lon = geod.lons
 
+  ; Map the footprints from 100 km to the altitude of the mosaic (110 km)
+  aacgm_date = strmid(mosaic_timestamp, 0, 10)
+  mapped = aurorax_map_footprint_to_altitude(swarm_a_lats, swarm_a_lons, 100.0, 110.0, aacgm_date = aacgm_date)
+  swarm_a_lats = mapped.lats
+  swarm_a_lons = mapped.lons
+  mapped = aurorax_map_footprint_to_altitude(swarm_a_conjunction_lat, swarm_a_conjunction_lon, 100.0, 110.0, aacgm_date = aacgm_date)
+  swarm_a_conjunction_lat = mapped.lats
+  swarm_a_conjunction_lon = mapped.lons
+  mapped = aurorax_map_footprint_to_altitude(swarm_c_lats, swarm_c_lons, 100.0, 110.0, aacgm_date = aacgm_date)
+  swarm_c_lats = mapped.lats
+  swarm_c_lons = mapped.lons
+  mapped = aurorax_map_footprint_to_altitude(swarm_c_conjunction_lat, swarm_c_conjunction_lon, 100.0, 110.0, aacgm_date = aacgm_date)
+  swarm_c_conjunction_lat = mapped.lats
+  swarm_c_conjunction_lon = mapped.lons
+
   ; Now, let's construct a mosaic for a time within the overflight timeframe
 
   ; Initialize list to hold image data and skymaps
