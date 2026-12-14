@@ -124,15 +124,7 @@ function aurorax_mosaic_prep_skymap, skymap_list, altitude_km
           site_polyfill_lat[*, i] = pix_lats
           
         endif else begin
-          ; interpolation is required
-          ; first check if supplied altitude is valid for interpolation
-          if (altitude_km lt min(interp_alts)) or (altitude_km gt max(interp_alts)) then begin
-            error_msg = '[aurorax_mosaic_prep_skymap] Error: Altitude of ' + strcompress(string(altitude_km), /remove_all) + ' km is outside the valid ' + $
-              'range of [' + strcompress(string(min(interp_alts)), /remove_all) + ',' + strcompress(string(max(interp_alts)), /remove_all) + '] km.'
-            print, error_msg
-            return, !null
-          endif
-
+          ; interpolation is required (extrapolates if outside of the skymap altitudes)
           ; interpolate longitudes of pixel corners at desired altitudes
           lon1 = interpol(lons[i, *] - SPECT_WIDTH_DEG / 2.0, interp_alts, altitude_km)
           lon2 = interpol(lons[i + 1, *] - SPECT_WIDTH_DEG / 2.0, interp_alts, altitude_km)
@@ -205,15 +197,7 @@ function aurorax_mosaic_prep_skymap, skymap_list, altitude_km
             site_polyfill_lon[*, i, j] = pix_lons
             site_polyfill_lat[*, i, j] = pix_lats
           endif else begin
-            ; interpolation is required
-            ; first check if supplied altitude is valid for interpolation
-            if (altitude_km lt min(interp_alts)) or (altitude_km gt max(interp_alts)) then begin
-              error_msg = '[aurorax_mosaic_prep_skymap] Error: Altitude of ' + strcompress(string(altitude_km), /remove_all) + ' km is outside the valid ' + $
-                'range of [' + strcompress(string(min(interp_alts)), /remove_all) + ',' + strcompress(string(max(interp_alts)), /remove_all) + '] km.'
-              print, error_msg
-              return, !null
-            endif
-
+            ; interpolation is required (extrapolates if outside of the skymap altitudes)
             ; interpolate longitudes of pixel corners at desired altitudes
             lon1 = interpol(lons[i, j, *], interp_alts, altitude_km)
             lon2 = interpol(lons[i + 1, j, *], interp_alts, altitude_km)

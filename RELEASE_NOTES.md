@@ -8,6 +8,8 @@ Version 1.13.0 (2026-12-13)
 - `aurorax_keogram_create_custom()` now removes points that are outside of the field of view instead of placing them on its edge
 - added `aurorax_calibrate_trex_blue()` to support calibrating TREx Blueline data, using flatfield, Rayleighs, and dark template calibration files, added crib sheet
 - `aurorax_calibrate_rego()` and `aurorax_calibrate_trex_nir()` no longer clip negative values to zero in the dark frame subtraction
+- bugfix for TREx Spectrograph skymaps being read with the altitude order of `full_map_latitude` and `full_map_longitude` reversed
+- removed the altitude range limits in `aurorax_keogram_add_axis()`, `aurorax_keogram_create_custom()`, `aurorax_bounding_box_extract_metric()`, and `aurorax_mosaic_prep_skymap()`, altitudes outside of the skymap altitudes are now extrapolated
 
 
 Version 1.12.0 (2026-10-14)

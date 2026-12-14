@@ -109,14 +109,14 @@ pro aurorax_test_reorient
   atest_equal, result.full_elevation[0, 0], 4, 'a REGO skymap is flipped on both axes'
   atest_equal, result.full_azimuth[0, 0], 4, 'REGO azimuth gets both flips as well'
 
-  ; spectrograph skymaps flip elevation, latitude and longitude on the first
-  ; axis, but deliberately not azimuth
+  ; spectrograph skymaps are only flipped on the first axis, the second axis
+  ; of latitude and longitude is altitude
   skymap = make_skymap
   result = __reorient_skymaps('TREX_SPECT_SKYMAP_IDLSAV', skymap)
-  atest_equal, result.full_elevation[0, 0], 4, 'spectrograph elevation gets the extra flip'
-  atest_equal, result.full_map_latitude[0, 0], 4, 'spectrograph latitude gets the extra flip'
-  atest_equal, result.full_map_longitude[0, 0], 4, 'spectrograph longitude gets the extra flip'
-  atest_equal, result.full_azimuth[0, 0], 3, 'spectrograph azimuth is only flipped vertically'
+  atest_equal, result.full_elevation[0, 0], 2, 'a spectrograph skymap is flipped on the first axis only'
+  atest_equal, result.full_azimuth[0, 0], 2, 'spectrograph azimuth is flipped alongside elevation'
+  atest_equal, result.full_map_latitude[0, 0], 2, 'spectrograph latitude keeps its altitude order'
+  atest_equal, result.full_map_longitude[0, 0], 2, 'spectrograph longitude keeps its altitude order'
 
   ; -----------------------------------------------------------
   atest_suite, 'reorient calibration files'

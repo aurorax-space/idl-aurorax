@@ -58,6 +58,17 @@ function __reorient_skymaps, dataset_name, skymap
   ; flip horizontally --> reverse(data[*,*,0],1) -- subscript index = 1
   ; flip vertically  --> reverse(data[*,*,0],2) -- subscript index = 2
 
+  if (dataset_name eq 'TREX_SPECT_SKYMAP_IDLSAV') then begin
+    ; spectrograph skymaps only have a single spatial axis, which gets read
+    ; in as the first dimension, so that is the only one to flip (the second
+    ; dimension of the mapping variables is altitude)
+    skymap.full_elevation = reverse(skymap.full_elevation, 1)
+    skymap.full_azimuth = reverse(skymap.full_azimuth, 1)
+    skymap.full_map_latitude = reverse(skymap.full_map_latitude, 1)
+    skymap.full_map_longitude = reverse(skymap.full_map_longitude, 1)
+    return, skymap
+  endif
+
   ; flip several things vertically
   skymap.full_elevation = reverse(skymap.full_elevation, 2)
   skymap.full_azimuth = reverse(skymap.full_azimuth, 2)
@@ -68,14 +79,6 @@ function __reorient_skymaps, dataset_name, skymap
     ; flip horizontally too, but just for REGO (since we do this to the raw data too)
     skymap.full_elevation = reverse(skymap.full_elevation, 1)
     skymap.full_azimuth = reverse(skymap.full_azimuth, 1)
-    skymap.full_map_latitude = reverse(skymap.full_map_latitude, 1)
-    skymap.full_map_longitude = reverse(skymap.full_map_longitude, 1)
-  endif
-
-  if (dataset_name eq 'TREX_SPECT_SKYMAP_IDLSAV') then begin
-    ; flip single axis mapping variables in spectrograph skymaps as
-    ; they get read in a bit differently due to single dimension
-    skymap.full_elevation = reverse(skymap.full_elevation, 1)
     skymap.full_map_latitude = reverse(skymap.full_map_latitude, 1)
     skymap.full_map_longitude = reverse(skymap.full_map_longitude, 1)
   endif

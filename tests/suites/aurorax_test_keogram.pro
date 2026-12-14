@@ -156,6 +156,10 @@ pro aurorax_test_keogram
   keo_ccd = aurorax_keogram_create_custom(images, timestamps, 'ccd', contour_x, contour_y)
   atest_true, array_equal(keo.data, keo_ccd.data), 'a geographic contour gives the same keogram as its CCD coordinates'
 
+  keo_alt = aurorax_keogram_create_custom(images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 200)
+  atest_not_null, keo_alt, 'an altitude outside of the skymap altitudes is extrapolated'
+  atest_true, array_equal(keo_alt.data, keo.data), 'the keogram is the same, as the skymap is the same at every altitude'
+
   keo = aurorax_keogram_create_custom(images, timestamps, 'geo', contour_lons, contour_lats, skymap = skymap, altitude_km = 110, metric = 'mean')
   atest_equal, min(keo.data), 100, 'mean metric works for single channel images'
 

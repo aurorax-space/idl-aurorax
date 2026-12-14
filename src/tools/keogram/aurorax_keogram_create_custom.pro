@@ -105,17 +105,9 @@ function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_k
     lats = lats[*, *, alt_idx]
     lons = lons[*, *, alt_idx]
   endif else begin
-    ; interpolation is required
+    ; interpolation is required (extrapolates if outside of the skymap altitudes)
     lats_xsize = (size(lats, /dimensions))[0]
     lats_ysize = (size(lats, /dimensions))[1]
-
-    ; first check if supplied altitude is valid for interpolation
-    if (altitude_km lt min(interp_alts)) or (altitude_km gt max(interp_alts)) then begin
-      error_msg = '[__aurorax_convert_lonlat_to_ccd] Error: Altitude of ' + strcompress(string(altitude_km), /remove_all) + ' km is outside the valid ' + $
-        'range of [' + strcompress(string(min(interp_alts)), /remove_all) + ',' + strcompress(string(max(interp_alts)), /remove_all) + '] km.'
-      print, error_msg
-      return, !null
-    endif
 
     ; interpolate entire lat lon arrays
     new_lats = lats[*, *, 0]

@@ -171,15 +171,7 @@ function aurorax_keogram_add_axis, $
       endelse
     endforeach
   endif else begin
-    ; interpolation is required
-    ; first check if supplied altitude is valid for interpolation
-    if (altitude_km lt min(interp_alts)) or (altitude_km gt max(interp_alts)) then begin
-      error_msg = '[aurorax_keogram_add_axis] Error: Altitude of ' + strcompress(string(altitude_km), /remove_all) + ' km is outside the valid ' + $
-        'range of [' + strcompress(string(min(interp_alts)), /remove_all) + ',' + strcompress(string(max(interp_alts)), /remove_all) + '] km.'
-      print, error_msg
-      return, !null
-    endif
-    
+    ; interpolation is required (extrapolates if outside of the skymap altitudes)
     ; Interpolate all latitudes
     geo_y = []
     foreach row_idx, keogram_struct.ccd_y do begin
@@ -228,15 +220,7 @@ function aurorax_keogram_add_axis, $
         endelse
       endforeach
     endif else begin
-      ; interpolation is required
-      ; first check if supplied altitude is valid for interpolation
-      if (altitude_km lt min(interp_alts)) or (altitude_km gt max(interp_alts)) then begin
-        error_msg = '[aurorax_keogram_add_axis] Error: Altitude of ' + strcompress(string(altitude_km), /remove_all) + ' km is outside the valid ' + $
-          'range of [' + strcompress(string(min(interp_alts)), /remove_all) + ',' + strcompress(string(max(interp_alts)), /remove_all) + '] km.'
-        print, error_msg
-        return, !null
-      endif
-      
+      ; interpolation is required (extrapolates if outside of the skymap altitudes)
       ; Interpolate all latitudes
       mag_y = []
       foreach row_idx, keogram_struct.ccd_y do begin
