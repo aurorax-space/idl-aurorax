@@ -131,6 +131,14 @@ pro aurorax_test_reorient
   result = __reorient_calibration('TREX_NIR_CALIBRATION_FLATFIELD_IDLSAV', cal)
   atest_equal, result.flat_field_multiplier[0, 0], 3, 'a TREx NIR flatfield is flipped vertically'
 
+  cal = make_cal
+  result = __reorient_calibration('TREX_BLUE_CALIBRATION_FLATFIELD_IDLSAV', cal)
+  atest_equal, result.flat_field_multiplier[0, 0], 3, 'a TREx Blueline flatfield is flipped vertically'
+
+  cal = {dark_template: [[1, 2], [3, 4]]}
+  result = __reorient_calibration('TREX_BLUE_CALIBRATION_DARKTEMPLATE_IDLSAV', cal)
+  atest_equal, result.dark_template[0, 0], 3, 'a TREx Blueline dark template is flipped vertically'
+
   ; rayleighs calibrations have no image to flip, so nothing happens
   cal = make_cal
   result = __reorient_calibration('REGO_CALIBRATION_RAYLEIGHS_IDLSAV', cal)

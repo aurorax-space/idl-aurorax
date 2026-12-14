@@ -35,13 +35,12 @@ function __aurorax_perform_dark_frame_calibration, images, size
   n_frames = (size(images, /dimensions))[-1]
 
   ; Extract NxN box from lower left corner, compute means
-  dark_means = ulong(mean(mean(images[0 : size - 1, 0 : size - 1, *], dimension = 1), dimension = 1))
+  dark_means = long(total(total(images[0 : size - 1, 0 : size - 1, *], 1, /double), 1) / (size * size))
 
   ; apply
   ;
   ; NOTE: we convert to int32 to avoid lower-bound rollover and allow
-  ; for negative numbers, which we then cast to 0 and convert back to
-  ; the native dtype.
+  ; for negative numbers.
   ;
 
   new_images = long(images)
@@ -49,18 +48,50 @@ function __aurorax_perform_dark_frame_calibration, images, size
     new_images[*, *, i] = new_images[*, *, i] - dark_means[i]
   endfor
 
-  ; clamp negatives to zero
-  ;
-  ; NOTE: the count is required. Without it, a stack containing no negative
-  ; pixels gets -1 back from where(), which IDL reads as "the last element",
-  ; silently zeroing the final pixel.
-  neg_idx = where(new_images lt 0, n_negative)
-  if (n_negative gt 0) then new_images[neg_idx] = 0
+  ; If image was single frame to start, remove extra axis
+  return, reform(new_images)
+end
 
-  images[*] = new_images[*]
+function __aurorax_perform_dark_template_calibration, images, cal_dark_template, box_size
+  ; This method will perform a dark frame correction by subtracting a dark
+  ; template from each image, along with the offset between the image and the
+  ; template. The offset is the mean of the medians of the four corner boxes
+  ; of the image (ie. 16x16) minus the same of the template.
+
+  ; NOTE: This is an internal-only used function. It is not publicly exposed.
+  compile_opt hidden, idl2
+
+  ; Add dimension if it's a single frame
+  if n_elements(size(images, /dimensions)) eq 2 then begin
+    images = reform(images, (size(images, /dimensions))[0], (size(images, /dimensions))[1], 1)
+  endif
+
+  ; Number of frames to process
+  n_frames = (size(images, /dimensions))[-1]
+
+  ; convert types to maintain precision
+  new_images = float(images)
+  dark_template = float(cal_dark_template.dark_template)
+
+  ; compute the corner level of the template
+  template_level = mean([ $
+    median(dark_template[0 : box_size - 1, 0 : box_size - 1], /even), $
+    median(dark_template[0 : box_size - 1, -box_size : *], /even), $
+    median(dark_template[-box_size : *, 0 : box_size - 1], /even), $
+    median(dark_template[-box_size : *, -box_size : *], /even)])
+
+  ; for each image, subtract the template and the offset
+  for i = 0, n_frames - 1 do begin
+    image_level = mean([ $
+      median(new_images[0 : box_size - 1, 0 : box_size - 1, i], /even), $
+      median(new_images[0 : box_size - 1, -box_size : *, i], /even), $
+      median(new_images[-box_size : *, 0 : box_size - 1, i], /even), $
+      median(new_images[-box_size : *, -box_size : *, i], /even)])
+    new_images[*, *, i] = new_images[*, *, i] - dark_template - (image_level - template_level)
+  endfor
 
   ; If image was single frame to start, remove extra axis
-  return, reform(images)
+  return, reform(new_images)
 end
 
 function __aurorax_perform_flatfield_calibration, images, cal_flatfield

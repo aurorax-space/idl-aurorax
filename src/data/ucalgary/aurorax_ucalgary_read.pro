@@ -100,6 +100,14 @@ function __reorient_calibration, dataset_name, cal
     ; flip vertically
     cal.flat_field_multiplier = reverse(cal.flat_field_multiplier, 2)
   endif
+  if (dataset_name eq 'TREX_BLUE_CALIBRATION_FLATFIELD_IDLSAV') then begin
+    ; flip vertically
+    cal.flat_field_multiplier = reverse(cal.flat_field_multiplier, 2)
+  endif
+  if (dataset_name eq 'TREX_BLUE_CALIBRATION_DARKTEMPLATE_IDLSAV') then begin
+    ; flip vertically
+    cal.dark_template = reverse(cal.dark_template, 2)
+  endif
 
   ; return
   return, cal
@@ -212,7 +220,8 @@ function aurorax_ucalgary_read, dataset, file_list, start_dt = start_dt, end_dt 
     'TREX_NIR_CALIBRATION_RAYLEIGHS_IDLSAV', $
     'TREX_NIR_CALIBRATION_FLATFIELD_IDLSAV', $
     'TREX_BLUE_CALIBRATION_RAYLEIGHS_IDLSAV', $
-    'TREX_BLUE_CALIBRATION_FLATFIELD_IDLSAV')
+    'TREX_BLUE_CALIBRATION_FLATFIELD_IDLSAV', $
+    'TREX_BLUE_CALIBRATION_DARKTEMPLATE_IDLSAV')
   if (isa(imager_readfile_datasets.where(dataset.name)) eq 1) then begin
     ; use imager readfile
     read_function = 'asi_images'

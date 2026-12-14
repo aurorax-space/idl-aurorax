@@ -61,7 +61,8 @@ pro aurorax_test_datasets
     'TREX_NIR_CALIBRATION_RAYLEIGHS_IDLSAV', $
     'TREX_NIR_CALIBRATION_FLATFIELD_IDLSAV', $
     'TREX_BLUE_CALIBRATION_RAYLEIGHS_IDLSAV', $
-    'TREX_BLUE_CALIBRATION_FLATFIELD_IDLSAV']
+    'TREX_BLUE_CALIBRATION_FLATFIELD_IDLSAV', $
+    'TREX_BLUE_CALIBRATION_DARKTEMPLATE_IDLSAV']
   for i = 0, n_elements(calibrations) - 1 do begin
     atest_true, aurorax_ucalgary_is_read_supported(calibrations[i]), calibrations[i] + ' is readable'
   endfor

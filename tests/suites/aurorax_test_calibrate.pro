@@ -14,7 +14,7 @@
 ; limitations under the License.
 ; -------------------------------------------------------------
 ;
-; Tests for the image calibration helpers and the two public calibration
+; Tests for the image calibration helpers and the three public calibration
 ; entry points.
 ;
 ; The calibration files are passed in as already-loaded structs, so these
@@ -46,26 +46,25 @@ pro aurorax_test_calibrate
   atest_equal, result[6, 6, 0], 90, 'frame 0 uses its own corner mean'
   atest_equal, result[6, 6, 1], 180, 'frame 1 uses its own corner mean'
   atest_equal, result[6, 6, 2], 270, 'frame 2 uses its own corner mean'
-  atest_equal, result[0, 0, 0], 0, 'the dark corner itself clamps to zero'
+  atest_equal, result[0, 0, 0], 0, 'the dark corner itself goes to zero'
   atest_n_elements, size(result, /dimensions), 3, 'a multi frame stack stays three dimensional'
+  atest_equal, result[7, 7, 2], 270, 'the last pixel of the stack is calibrated too'
+  atest_equal, result[7, 7, 1], 180, 'the last pixel of an earlier frame is calibrated too'
 
-  ; Regression test. The clamp used to be written as
-  ;   new_images[where(new_images lt 0)] = 0
-  ; and when nothing is negative WHERE returns -1, which IDL reads as "the
-  ; last element" -- so a stack with no negative pixels had its very last
-  ; pixel silently zeroed. The count is now checked before assigning.
-  atest_equal, result[7, 7, 2], 270, $
-    'the last pixel of the stack is left alone when no pixel is negative'
-  atest_equal, result[7, 7, 1], 180, 'the last pixel of an earlier frame is untouched'
-
-  ; a stack that genuinely does contain negatives still gets clamped
+  ; negative values are kept, not clamped to zero
   images = intarr(8, 8, 2) + 100
   images[*, *, 0] = 5
   images[0 : 4, 0 : 4, 0] = 50
   images[0 : 4, 0 : 4, 1] = 10
   result = __aurorax_perform_dark_frame_calibration(images, 5)
-  atest_equal, result[6, 6, 0], 0, 'a pixel darker than its corner mean clamps to zero'
+  atest_equal, result[6, 6, 0], -45, 'a pixel darker than its corner mean goes negative'
   atest_equal, result[6, 6, 1], 90, 'a brighter frame in the same stack is unaffected'
+
+  ; unsigned input does not roll over
+  images = uintarr(8, 8) + 5
+  images[0 : 4, 0 : 4] = 50
+  result = __aurorax_perform_dark_frame_calibration(images, 5)
+  atest_equal, result[6, 6], -45, 'unsigned data goes negative rather than rolling over'
 
   ; -----------------------------------------------------------
   atest_suite, 'dark frame calibration -- single frame'
@@ -82,8 +81,8 @@ pro aurorax_test_calibrate
   atest_not_null, result, 'a single 2D frame is calibrated rather than raising'
   atest_n_elements, size(result, /dimensions), 2, 'a single frame comes back two dimensional'
   atest_equal, result[6, 6], 90, 'the corner mean is subtracted from the single frame'
-  atest_equal, result[0, 0], 0, 'the dark corner clamps to zero'
-  atest_equal, result[7, 7], 90, 'the last pixel is not wrongly zeroed here either'
+  atest_equal, result[0, 0], 0, 'the dark corner goes to zero'
+  atest_equal, result[7, 7], 90, 'the last pixel is calibrated too'
 
   ; and through the public entry point
   single_frame = intarr(8, 8) + 100
@@ -91,6 +90,36 @@ pro aurorax_test_calibrate
   result = aurorax_calibrate_rego(single_frame)
   atest_not_null, result, 'calibrating a single image through the public entry point works'
   atest_equal, result[6, 6], 90, 'the public entry point applies dark subtraction to it'
+
+  ; -----------------------------------------------------------
+  atest_suite, 'dark template calibration'
+  ; -----------------------------------------------------------
+  ;
+  ; a template with a gradient, and three frames made of the template, an
+  ; offset that differs for each frame, and a patch of signal in the middle
+  dark_template = fltarr(40, 40)
+  for i = 0, 39 do dark_template[*, i] = 400.0 + i
+  cal = {dark_template: dark_template}
+  offsets = [10, 25, 40]
+  images = uintarr(40, 40, 3)
+  for i = 0, 2 do images[*, *, i] = dark_template + offsets[i]
+  images[18 : 21, 18 : 21, *] += 300
+  result = __aurorax_perform_dark_template_calibration(images, cal, 16)
+
+  atest_not_null, result, 'dark template calibration returns something'
+  atest_close, result[30, 30, 0], 0.0, 0.001, 'frame 0 has the template and its own offset removed'
+  atest_close, result[30, 30, 1], 0.0, 0.001, 'frame 1 has the template and its own offset removed'
+  atest_close, result[30, 30, 2], 0.0, 0.001, 'frame 2 has the template and its own offset removed'
+  atest_close, result[20, 20, 1], 300.0, 0.001, 'the signal is left in place'
+  atest_n_elements, size(result, /dimensions), 3, 'a multi frame stack stays three dimensional'
+
+  ; the offset comes from all four corners, so raising one corner box by 40
+  ; raises the offset by 10
+  images = uintarr(40, 40) + 100
+  images[0 : 15, 0 : 15] = 140
+  result = __aurorax_perform_dark_template_calibration(images, {dark_template: fltarr(40, 40)}, 16)
+  atest_close, result[20, 20], -10.0, 0.001, 'the offset is the mean of the four corner boxes'
+  atest_n_elements, size(result, /dimensions), 2, 'a single frame comes back two dimensional'
 
   ; -----------------------------------------------------------
   atest_suite, 'flatfield calibration'
@@ -194,6 +223,34 @@ pro aurorax_test_calibrate
   nir_result = aurorax_calibrate_trex_nir(images, cal_rayleighs = cal_r, /no_dark_subtract)
   atest_not_equal, rego_result[0, 0], nir_result[0, 0], $
     'the two entry points differ only in their default exposure length'
+
+  ; -----------------------------------------------------------
+  atest_suite, 'calibrate TREx Blueline'
+  ; -----------------------------------------------------------
+  images = intarr(40, 40, 2) + 100
+  result = aurorax_calibrate_trex_blue(images, /no_dark_subtract)
+  atest_equal, result[3, 3, 0], 100, 'no calibration steps leaves the data alone'
+
+  ; the dark step needs the dark template
+  images = intarr(40, 40, 2) + 100
+  result = aurorax_calibrate_trex_blue(images)
+  atest_null, result, 'dark subtraction without a dark template returns null'
+
+  ; TREx Blueline defaults to a 2.98952 second exposure
+  images = fltarr(4, 4) + 100.0
+  cal_r = {rayleighs_perdn_persecond: 10.0}
+  result = aurorax_calibrate_trex_blue(images, cal_rayleighs = cal_r, /no_dark_subtract)
+  atest_close, result[0, 0], 1000.0 / 2.98952, 0.001, 'TREx Blueline defaults to a 2.98952 second exposure'
+
+  ; the full pipeline on a multi frame stack
+  cal_dt = {dark_template: fltarr(40, 40) + 400.0}
+  cal_ff = {flat_field_multiplier: fltarr(40, 40) + 2.0}
+  images = uintarr(40, 40, 3) + 450
+  images[18 : 21, 18 : 21, *] += 300
+  result = aurorax_calibrate_trex_blue(images, cal_flatfield = cal_ff, cal_rayleighs = cal_r, $
+    cal_dark_template = cal_dt, exposure_length_sec = 1.0)
+  atest_close, result[20, 20, 2], 6000.0, 0.001, 'dark template, flatfield and rayleighs compose as expected'
+  atest_close, result[30, 30, 2], 0.0, 0.001, 'a pixel with no signal calibrates to zero'
 
   ; -----------------------------------------------------------
   atest_suite, 'calibration ordering'

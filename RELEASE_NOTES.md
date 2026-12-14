@@ -6,6 +6,8 @@ Version 1.13.0 (2026-12-13)
 - bugfix for `aurorax_ccd_contour()` ignoring `/mag` for custom contours
 - bugfixes for contour orientation in `aurorax_ccd_contour()` and `aurorax_keogram_create_custom()`, custom keograms now work for single channel images and magnetic coordinates
 - `aurorax_keogram_create_custom()` now removes points that are outside of the field of view instead of placing them on its edge
+- added `aurorax_calibrate_trex_blue()` to support calibrating TREx Blueline data, using flatfield, Rayleighs, and dark template calibration files, added crib sheet
+- `aurorax_calibrate_rego()` and `aurorax_calibrate_trex_nir()` no longer clip negative values to zero in the dark frame subtraction
 
 
 Version 1.12.0 (2026-10-14)

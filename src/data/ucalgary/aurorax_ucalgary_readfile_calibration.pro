@@ -54,6 +54,12 @@ function __aurorax_ucalgary_readfile_calibration, file_list, quiet_flag = quiet_
       flatfield_value = scope_varfetch('flat_field_multiplier_' + device_uid)
     endif
 
+    ; set dark template value
+    dark_template_value = ptr_new()
+    if ((file_list[i].tolower()).indexof('darktemplate') ne -1) then begin
+      dark_template_value = scope_varfetch('dark_template_' + device_uid)
+    endif
+
     ; set object
     ;
     ; NOTE: we need to not name this 'skymap' because otherwise we'll
@@ -64,7 +70,8 @@ function __aurorax_ucalgary_readfile_calibration, file_list, quiet_flag = quiet_
       version: version_str, $
       generation_info: generation_info_struct, $
       rayleighs_perdn_persecond: rayleighs_value, $
-      flat_field_multiplier: flatfield_value}
+      flat_field_multiplier: flatfield_value, $
+      dark_template: dark_template_value}
 
     ; append to list
     cals.add, cal_obj

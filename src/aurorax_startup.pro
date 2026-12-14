@@ -96,6 +96,7 @@ setenv, 'IGRF_COEFFS=' + igrf_coeffs
 .run aurorax_ccd_contour
 .run aurorax_calibrate_rego
 .run aurorax_calibrate_trex_nir
+.run aurorax_calibrate_trex_blue
 .run aurorax_keogram_add_axis
 .run aurorax_keogram_create
 .run aurorax_keogram_plot

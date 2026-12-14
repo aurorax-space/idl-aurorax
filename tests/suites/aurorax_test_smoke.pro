@@ -106,6 +106,7 @@ pro aurorax_test_smoke
     'aurorax_ccd_contour', $
     'aurorax_calibrate_rego', $
     'aurorax_calibrate_trex_nir', $
+    'aurorax_calibrate_trex_blue', $
     'aurorax_get_decomposed_color', $
     'aurorax_prep_grid_image', $
     'aurorax_spectra_get_intensity', $
