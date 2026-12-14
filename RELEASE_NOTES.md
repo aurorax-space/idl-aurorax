@@ -10,6 +10,7 @@ Version 1.13.0 (2026-12-13)
 - `aurorax_calibrate_rego()` and `aurorax_calibrate_trex_nir()` no longer clip negative values to zero in the dark frame subtraction
 - bugfix for TREx Spectrograph skymaps being read with the altitude order of `full_map_latitude` and `full_map_longitude` reversed
 - removed the altitude range limits in `aurorax_keogram_add_axis()`, `aurorax_keogram_create_custom()`, `aurorax_bounding_box_extract_metric()`, and `aurorax_mosaic_prep_skymap()`, altitudes outside of the skymap altitudes are now extrapolated
+- bugfix for spectrograph data in mosaics being offset by half a spatial bin, skymap lats/lons are now treated as bin centers in `aurorax_mosaic_prep_skymap()`
 
 
 Version 1.12.0 (2026-10-14)

@@ -91,64 +91,59 @@ function aurorax_mosaic_prep_skymap, skymap_list, altitude_km
       ; convert altitudes to km for interpolation
       interp_alts = altitudes / 1000.
 
+      ; grab lats and lons of each spatial bin at the desired altitude
+      if where(float(altitude_km) eq interp_alts, /null) ne !null then begin
+        ; no interpolation required
+        alt_idx = (where(float(altitude_km) eq interp_alts, /null))[0]
+        bin_lats = double(reform(lats[*, alt_idx]))
+        bin_lons = double(reform(lons[*, alt_idx]))
+      endif else begin
+        ; interpolation is required (extrapolates if outside of the skymap altitudes)
+        bin_lats = dblarr(height)
+        bin_lons = dblarr(height)
+        for i = 0, height - 1 do begin
+          bin_lats[i] = interpol(lats[i, *], interp_alts, altitude_km)
+          bin_lons[i] = interpol(lons[i, *], interp_alts, altitude_km)
+        endfor
+      endelse
+
+      ; skymap lats and lons are the centers of the spatial bins, so the edges
+      ; of each bin are taken as halfway to the neighbouring bins
+      edge_lats = replicate(!values.d_nan, height + 1)
+      edge_lons = replicate(!values.d_nan, height + 1)
+      edge_lats[1 : height - 1] = (bin_lats[0 : height - 2] + bin_lats[1 : height - 1]) / 2.0
+      edge_lons[1 : height - 1] = (bin_lons[0 : height - 2] + bin_lons[1 : height - 1]) / 2.0
+
       ; iterate through each image pixel
       for i = 0, height - 1 do begin
         if ~finite(elev[i]) then continue
 
-        if where(float(altitude_km) eq interp_alts, /null) ne !null then begin
-          ; no interpolation required
-          alt_idx = where(float(altitude_km) eq interp_alts, /null)
+        lat1 = edge_lats[i]
+        lat2 = edge_lats[i + 1]
+        lon1 = edge_lons[i]
+        lon2 = edge_lons[i + 1]
 
-          ; grab longitudes of pixel corners at desired altitudes
-          lon1 = lons[i, alt_idx] - SPECT_WIDTH_DEG / 2.0
-          lon2 = lons[i + 1, alt_idx] - SPECT_WIDTH_DEG / 2.0
-          lon3 = lons[i + 1, alt_idx] + SPECT_WIDTH_DEG / 2.0
-          lon4 = lons[i, alt_idx] + SPECT_WIDTH_DEG / 2.0
-          pix_lons = [lon1, lon2, lon3, lon4, lon1]
+        ; bins at the ends of the field of view only have one neighbour, so
+        ; the other edge is taken as the same distance from the bin center
+        if ~finite(lat1) then begin
+          lat1 = 2.0 * bin_lats[i] - lat2
+          lon1 = 2.0 * bin_lons[i] - lon2
+        endif else if ~finite(lat2) then begin
+          lat2 = 2.0 * bin_lats[i] - lat1
+          lon2 = 2.0 * bin_lons[i] - lon1
+        endif
 
-          ; Skip any nans, as we only fill pixels with 4 finite corners
-          if where(~finite(pix_lons), /null) ne !null then continue
+        ; get estimates of pixel corners based on spectrograph width in degrees
+        pix_lons = [lon1 - SPECT_WIDTH_DEG / 2.0, lon2 - SPECT_WIDTH_DEG / 2.0, lon2 + SPECT_WIDTH_DEG / 2.0, lon1 + SPECT_WIDTH_DEG / 2.0, lon1 - SPECT_WIDTH_DEG / 2.0]
+        pix_lats = [lat1, lat2, lat2, lat1, lat1]
 
-          ; repeat above for latitudes
-          lat1 = lats[i, alt_idx]
-          lat2 = lats[i + 1, alt_idx]
-          lat3 = lats[i + 1, alt_idx]
-          lat4 = lats[i, alt_idx]
-          pix_lats = [lat1, lat2, lat3, lat4, lat1]
+        ; Skip any nans, as we only fill pixels with 4 finite corners
+        if where(~finite(pix_lons), /null) ne !null then continue
+        if where(~finite(pix_lats), /null) ne !null then continue
 
-          ; Skip any nans, as we only fill pixels with 4 finite corners
-          if where(~finite(pix_lats), /null) ne !null then continue
-
-          ; Insert into master arrays
-          site_polyfill_lon[*, i] = pix_lons
-          site_polyfill_lat[*, i] = pix_lats
-          
-        endif else begin
-          ; interpolation is required (extrapolates if outside of the skymap altitudes)
-          ; interpolate longitudes of pixel corners at desired altitudes
-          lon1 = interpol(lons[i, *] - SPECT_WIDTH_DEG / 2.0, interp_alts, altitude_km)
-          lon2 = interpol(lons[i + 1, *] - SPECT_WIDTH_DEG / 2.0, interp_alts, altitude_km)
-          lon3 = interpol(lons[i + 1, *] + SPECT_WIDTH_DEG / 2.0, interp_alts, altitude_km)
-          lon4 = interpol(lons[i, *] + SPECT_WIDTH_DEG / 2.0, interp_alts, altitude_km)
-          pix_lons = [lon1, lon2, lon3, lon4, lon1]
-
-          ; Skip any nans, as we only fill pixels with 4 finite corners
-          if where(~finite(pix_lons), /null) ne !null then continue
-          
-          ; repeat above for latitudes
-          lat1 = interpol(lats[i, *], interp_alts, altitude_km)
-          lat2 = interpol(lats[i + 1, *], interp_alts, altitude_km)
-          lat3 = interpol(lats[i + 1, *], interp_alts, altitude_km)
-          lat4 = interpol(lats[i, *], interp_alts, altitude_km)
-          pix_lats = [lat1, lat2, lat3, lat4, lat1]
-
-          ; Skip any nans, as we only fill pixels with 4 finite corners
-          if where(~finite(pix_lats), /null) ne !null then continue
-
-          ; Insert into master arrays
-          site_polyfill_lon[*, i] = pix_lons
-          site_polyfill_lat[*, i] = pix_lats
-        endelse
+        ; Insert into master arrays
+        site_polyfill_lon[*, i] = pix_lons
+        site_polyfill_lat[*, i] = pix_lats
       endfor
       
       ; Flatten this site's filling and elevation arrays and insert them into master arrays
