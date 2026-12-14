@@ -75,7 +75,7 @@ function __aurorax_haversine_distances, target_lat, target_lon, lat_array, lon_a
   return, r * c
 end
 
-function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_km, time_stamp = time_stamp, mag = mag
+function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_km, time_stamp = time_stamp, mag = mag, remove_edge_cases = remove_edge_cases
   compile_opt hidden
 
   ; Converts a set of lat lon points to CCD coordinates
@@ -143,6 +143,10 @@ function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_k
   min_skymap_lon = min(lons, /nan)
   max_skymap_lon = max(lons, /nan)
 
+  ; Pixels on the edge of the skymap. The nearest pixel to any point
+  ; outside of the FOV will be one of these.
+  edge_mask = convol(fix(finite(lats) and finite(lons)), replicate(1, 3, 3)) ne 9
+
   x_locs = []
   y_locs = []
   for i = 0, n_elements(lat_locs) - 1 do begin
@@ -160,6 +164,9 @@ function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_k
     flat_idx = (where(haversine_diff eq min(haversine_diff, /nan), /null))[0]
     reform_idx = array_indices(haversine_diff, flat_idx)
 
+    ; Ignore points outside of the FOV, if requested
+    if keyword_set(remove_edge_cases) and edge_mask[flat_idx] then continue
+
     ; Convert indices to CCD coordinates
     x_loc = reform_idx[0] - 1
     if x_loc lt 0 then x_loc = 0
@@ -170,6 +177,9 @@ function __aurorax_convert_lonlat_to_ccd, lon_locs, lat_locs, skymap, altitude_k
     x_locs = [x_locs, x_loc]
     y_locs = [y_locs, y_loc]
   endfor
+
+  ; Nothing to return if no points were within the skymap
+  if x_locs eq !null then return, list([], [])
 
   ; Return arrays of all CCD points. Note any points outside of skymap
   ; will have been automatically ommited. Note we flip the y locations

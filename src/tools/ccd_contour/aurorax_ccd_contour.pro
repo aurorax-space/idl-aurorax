@@ -56,6 +56,10 @@
 ;         by defult, the skymap is oriented automatically so that the returned contours
 ;         are oriented such that when plotted on a window, the top of the window represents
 ;         North - if the no_auto_flip keyword is set, the skymap is used as it
+;       keep_edge_cases: in, optional, Boolean
+;         by default, points of a lat/lon contour that are outside of the skymap's field
+;         of view are removed - if the keep_edge_cases keyword is set, these points are
+;         kept, and will lie along the edge of the field of view
 ;         
 ;
 ; :Returns:
@@ -78,7 +82,8 @@ function aurorax_ccd_contour, $
   mag = mag, $
   aacgm_date = aacgm_date, $
   aacgm_height = aacgm_height, $
-  no_auto_flip = no_auto_flip
+  no_auto_flip = no_auto_flip, $
+  keep_edge_cases = keep_edge_cases
   
   if ~keyword_set(no_auto_flip) then begin
     skymap_height = (size(skymap.full_elevation, /dimensions))[1]
@@ -293,7 +298,7 @@ function aurorax_ccd_contour, $
       contour_lons = contour_lons[where(contour_lons gt min_skymap_lon and contour_lons lt max_skymap_lon)]
     endif
         
-    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km)
+    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
     x_list = result[0]
     y_list = result[1]
 
@@ -351,7 +356,7 @@ function aurorax_ccd_contour, $
       contour_lats = contour_lats[where(contour_lats gt min_skymap_lat and contour_lats lt max_skymap_lat)]
     endif
     
-    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km)
+    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
     x_list = result[0]
     y_list = result[1]
 
@@ -366,7 +371,7 @@ function aurorax_ccd_contour, $
   ; Finally handling case of custom lats and lons
   if isa(contour_lats) then begin
     ; Convert lat/lons to CCD coordinates
-    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km)
+    result = __aurorax_convert_lonlat_to_ccd(contour_lons, contour_lats, local_skymap, altitude_km, remove_edge_cases = ~keyword_set(keep_edge_cases))
     x_list = result[0]
     y_list = result[1]
 
