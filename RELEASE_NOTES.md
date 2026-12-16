@@ -11,6 +11,8 @@ Version 1.13.0 (2026-12-13)
 - bugfix for TREx Spectrograph skymaps being read with the altitude order of `full_map_latitude` and `full_map_longitude` reversed
 - removed the altitude range limits in `aurorax_keogram_add_axis()`, `aurorax_keogram_create_custom()`, `aurorax_bounding_box_extract_metric()`, and `aurorax_mosaic_prep_skymap()`, altitudes outside of the skymap altitudes are now extrapolated
 - bugfix for spectrograph data in mosaics being offset by half a spatial bin, skymap lats/lons are now treated as bin centers in `aurorax_mosaic_prep_skymap()`
+- bugfix for `aurorax_mosaic_plot()` plotting a site in black when it had no data for the requested timestamp, that site (and any nan pixels) are now left out
+- bugfix for `aurorax_mosaic_prep_images()` failing when a site only had one frame
 
 
 Version 1.12.0 (2026-10-14)

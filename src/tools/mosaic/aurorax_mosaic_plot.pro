@@ -228,8 +228,9 @@ pro aurorax_mosaic_plot, $
     endelse
     spect_intensity_scales = spect_image_intensity_scales
 
-    ; Initalize object to hold all images
+    ; Initalize objects to hold all images, and which pixels have data (nans are not plotted)
     all_images = hash()
+    pixels_with_data = hash()
 
     ; Grab the elevation, and filling lats/lons
     elev = skymap['elevation']
@@ -280,13 +281,15 @@ pro aurorax_mosaic_plot, $
           img = ((data['images'])[site])[*, *, frame_idx]
           flattened_img = reform(img, width * height)
           tmp = flattened_img
+          pixels_with_data[site] = finite(tmp)
         endif else begin
           img = ((data['images'])[site])[*, *, *, frame_idx]
           flattened_img = reform(img, n_channels, width * height)
           tmp = flattened_img
+          pixels_with_data[site] = min(finite(tmp), dimension = 1)
         endelse
 
-        if total(tmp) eq 0. then continue ; if no data then there's nothing to add to mosaic
+        if total(tmp, /nan) eq 0. then continue ; if no data then there's nothing to add to mosaic
 
         ; Scale this data based on previously defined scaling bounds
         tmp = bytscl(tmp, min = (image_intensity_scales[site])[0], max = (image_intensity_scales[site])[1], top = 255)
@@ -314,8 +317,9 @@ pro aurorax_mosaic_plot, $
         img = ((data['images'])[site])[*, frame_idx]
         flattened_img = reform(img, height)
         tmp = flattened_img
+        pixels_with_data[site] = finite(tmp)
 
-        if total(tmp) eq 0. then continue ; if no data then there's nothing to add to mosaic
+        if total(tmp, /nan) eq 0. then continue ; if no data then there's nothing to add to mosaic
 
         ; Scale this data based on previously defined scaling bounds
         tmp = bytscl(tmp, min = (spect_intensity_scales[site])[0], max = (spect_intensity_scales[site])[1], top = 255)
@@ -384,10 +388,10 @@ pro aurorax_mosaic_plot, $
         site_idx = sites_with_data_idx[i]
 
         ; Get this site's number of channels
-        n_channels = site_nchannels[site_idx]
+        n_channels = site_nchannels[i]
 
         ; Get all pixels within current elevation threshold
-        el_idx = where(elev[site_idx] gt el and elev[site_idx] lt el + elev_delta, /null)
+        el_idx = where(elev[site_idx] gt el and elev[site_idx] lt el + elev_delta and pixels_with_data[site_id], /null)
         if el_idx eq !null then continue
 
         ; Grab this level's filling lat/lons

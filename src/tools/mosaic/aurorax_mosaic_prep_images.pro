@@ -208,10 +208,13 @@ function aurorax_mosaic_prep_images, $
     this_end_ts = __aurorax_get_julday(site_data.timestamp[-1])
     if (this_start_ts lt start_ts) then start_ts = this_start_ts
     if (this_end_ts gt end_ts) then end_ts = this_end_ts
+
+    ; use the first site with more than one frame for the cadence, since a site with only one frame has none
+    if n_elements(cadence_timestamps) le 1 then cadence_timestamps = site_data.timestamp
   endforeach
 
   ; Determine cadance, and generate all expected timestamps
-  cadence = __aurorax_determine_cadence(image_list[0].timestamp)
+  cadence = __aurorax_determine_cadence(cadence_timestamps)
 
   ; indicate burst data or not
   if cadence lt 1.0 then is_burst = 1 else is_burst = 0
@@ -325,6 +328,10 @@ function aurorax_mosaic_prep_images, $
       site_images = reform(make_array(height, expected_num_frames, /double, value = !values.f_nan))
     endif
 
+    ; timestamps are a list for imager data, and an array for spectrograph data
+    site_timestamps = site_image_data.timestamp
+    if typename(site_timestamps) eq 'LIST' then site_timestamps = site_timestamps.toarray()
+
     ; find the index in the data corresponding to each expected timestamp
     for i = 0, n_elements(expected_timestamps) - 1 do begin
       ; for burst data, we need to just find the closest frame
@@ -335,12 +342,8 @@ function aurorax_mosaic_prep_images, $
         expected_julday = julday(fix(strmid(tts, 5, 2)), fix(strmid(tts, 8, 2)), fix(strmid(tts, 0, 4)), fix(strmid(tts, 11, 2)), fix(strmid(tts, 14, 2)), float(strmid(tts, 17, 5)))
         found_idx = (where(abs(site_image_data_juldays - expected_julday) eq min(abs(site_image_data_juldays - expected_julday)), /null))[0]
       endif else begin
-        found_idx = where(((strsplit(site_image_data.timestamp, '.', /extract)).toarray())[*, 0] eq expected_timestamps[i], /null)
+        found_idx = where(strmid(site_timestamps, 0, 19) eq expected_timestamps[i], /null)
       endelse
-
-      if found_idx eq !null then begin
-        found_idx = where(strmid(((strsplit(site_image_data.timestamp, '.', /extract)).toarray())[*, 0], 0, 19) eq expected_timestamps[i], /null)
-      endif
 
       ; didn't find the timestamp, just move on because there will be no data for this timestamp
       if found_idx eq !null then continue
