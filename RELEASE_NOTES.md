@@ -1,4 +1,4 @@
-Version 1.13.0 (2026-12-13)
+Version 1.13.0 (2026-12-16)
 -------------------------
 - added `aurorax_map_footprint_to_altitude()` to support mapping satellite footprints to the altitude of ASI data, updated footprint crib sheets
 - `aurorax_ccd_contour()` now removes lat/lon points that are outside of the field of view instead of placing them on its edge, added `keep_edge_cases` keyword
